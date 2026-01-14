@@ -1,0 +1,224 @@
+---
+title: Multi-Instance
+description: Using multiple FetchEngine instances for different API endpoints
+---
+
+# Multi-Instance Support
+
+di-fetch supports creating multiple `FetchEngine` instances, each with its own configuration. This is useful when your application needs to communicate with multiple API backends.
+
+## Use Cases
+
+- **Multiple API Backends**: Connect to different microservices
+- **Different Authentication**: Use different auth tokens for different APIs
+- **Environment Separation**: Dev, staging, production endpoints
+- **Third-party APIs**: Integrate multiple external services
+
+## Creating Named Instances
+
+Use the `key` option to create named instances:
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+// Main API
+new FetchEngine({
+  key: 'main',
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// Auth API
+new FetchEngine({
+  key: 'auth',
+  client: myClient,
+  baseUrl: 'https://auth.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// Payment API
+new FetchEngine({
+  key: 'payment',
+  client: myClient,
+  baseUrl: 'https://payment.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-API-Key': 'payment-api-key',
+  },
+});
+```
+
+## Using Named Instances
+
+### With FetchEntity
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+// Use auth API
+const authEntity = new FetchEntity({ engineKey: 'auth' });
+const token = await authEntity.fetch({
+  path: '/login',
+  method: 'POST',
+  data: { username: 'user', password: 'pass' },
+});
+
+// Use main API
+const mainEntity = new FetchEntity({ engineKey: 'main' });
+const users = await mainEntity.fetch({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+
+// Use payment API
+const paymentEntity = new FetchEntity({ engineKey: 'payment' });
+const order = await paymentEntity.fetch({
+  path: '/orders',
+  method: 'POST',
+  data: { amount: 100 },
+});
+```
+
+### With fetchProxy
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+// Specify which engine to use
+const user = await fetchProxy(
+  { path: '/me', method: 'GET', data: undefined },
+  { engineKey: 'auth' }
+);
+
+const products = await fetchProxy(
+  { path: '/products', method: 'GET', data: undefined },
+  { engineKey: 'main' }
+);
+```
+
+## Default Instance
+
+When no `key` is provided, di-fetch uses the default instance (`__default__`):
+
+```typescript
+// These are equivalent
+new FetchEngine({ client, baseUrl });
+new FetchEngine({ key: '__default__', client, baseUrl });
+
+// Both use default instance
+new FetchEntity();
+new FetchEntity({ engineKey: '__default__' });
+
+// Also uses default
+fetchProxy({ path: '/api', method: 'GET', data: undefined });
+```
+
+## Managing Instances
+
+### Check Registered Instances
+
+```typescript
+const keys = FetchEngine.getInstanceKeys();
+console.log(keys); // ['__default__', 'auth', 'payment']
+```
+
+### Get Instance Reference
+
+```typescript
+const authEngine = FetchEngine.getInstance('auth');
+authEngine.setHeaders({ 'Authorization': 'Bearer new-token' });
+```
+
+### Destroy Instance
+
+```typescript
+// Remove specific instance
+FetchEngine.destroyInstance('temp');
+
+// Remove default instance
+FetchEngine.destroyInstance();
+
+// Clear all (useful for testing)
+FetchEngine.clearAllInstances();
+```
+
+## Instance-Specific Plugins
+
+Each instance can have its own plugins:
+
+```typescript
+const authEngine = new FetchEngine({
+  key: 'auth',
+  client: myClient,
+  baseUrl: 'https://auth.api.com',
+});
+
+// Only applies to auth engine
+authEngine.use(debugPlugin([{ path: '/login', method: 'POST' }]));
+
+const mainEngine = new FetchEngine({
+  key: 'main',
+  client: myClient,
+  baseUrl: 'https://api.com',
+});
+
+// Only applies to main engine
+mainEngine.use(serializeDataPlugin);
+mainEngine.use(HTTPErrorsPlugin);
+```
+
+## Practical Example
+
+Here's a complete example with multiple APIs:
+
+```typescript
+// src/lib/engines.ts
+import { FetchEngine, serializeDataPlugin, HTTPErrorsPlugin } from 'di-fetch';
+import { fetchClient } from './client';
+
+// Public API (no auth)
+const publicEngine = new FetchEngine({
+  key: 'public',
+  client: fetchClient,
+  baseUrl: 'https://api.example.com/public',
+});
+publicEngine.use(serializeDataPlugin);
+
+// Private API (requires auth)
+const privateEngine = new FetchEngine({
+  key: 'private',
+  client: fetchClient,
+  baseUrl: 'https://api.example.com/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+privateEngine.use(serializeDataPlugin);
+privateEngine.use(HTTPErrorsPlugin);
+
+// Add auth token dynamically
+export function setAuthToken(token: string) {
+  FetchEngine.getInstance('private').setHeaders({
+    Authorization: `Bearer ${token}`,
+  });
+}
+
+// src/api/users.ts
+import { fetchProxy } from 'di-fetch';
+
+export async function getPublicProfile(userId: string) {
+  return fetchProxy(
+    { path: `/users/${userId}`, method: 'GET', data: undefined },
+    { engineKey: 'public' }
+  );
+}
+
+export async function getMyProfile() {
+  return fetchProxy(
+    { path: '/me', method: 'GET', data: undefined },
+    { engineKey: 'private' }
+  );
+}
+```

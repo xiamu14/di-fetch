@@ -1,0 +1,223 @@
+---
+title: Creating Plugins
+description: Build custom plugins for di-fetch
+---
+
+# Creating Plugins
+
+This guide shows you how to create custom plugins to extend di-fetch with your own functionality.
+
+## Plugin Structure
+
+A plugin is a function that receives an interceptor and registers hooks:
+
+```typescript
+import type { PluginType } from 'di-fetch';
+
+const myPlugin: PluginType = (interceptor) => {
+  interceptor('initFetch', (options) => {
+    // Called before processing
+    return {};
+  });
+
+  interceptor('willFetch', (requestOptions) => {
+    // Called before HTTP request
+    return { requestOptions };
+  });
+
+  interceptor('didFetch', (response, error) => {
+    // Called after HTTP request
+    return { response, error };
+  });
+};
+```
+
+## Example: Auth Plugin
+
+Add authentication headers to all requests:
+
+```typescript
+const authPlugin: PluginType = (interceptor) => {
+  interceptor('willFetch', (requestOptions) => {
+    const token = localStorage.getItem('auth_token');
+    
+    if (!token) {
+      return { requestOptions };
+    }
+
+    return {
+      requestOptions: {
+        ...requestOptions,
+        headers: {
+          ...requestOptions.headers,
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    };
+  });
+};
+
+engine.use(authPlugin);
+```
+
+## Example: Retry Plugin
+
+Automatically retry failed requests:
+
+```typescript
+const retryPlugin: PluginType = (interceptor) => {
+  interceptor('didFetch', async (response, error) => {
+    if (error && error.message.includes('Network')) {
+      // Retry logic would go here
+      console.log('Request failed, consider retrying');
+    }
+    return { response, error };
+  });
+};
+```
+
+## Example: Logging Plugin
+
+Log all requests and responses:
+
+```typescript
+const loggingPlugin: PluginType = (interceptor) => {
+  interceptor('initFetch', ({ path, method }) => {
+    console.log(`[${method}] ${path} - Starting`);
+    return {};
+  });
+
+  interceptor('willFetch', (requestOptions) => {
+    console.log('Request:', {
+      url: requestOptions.url,
+      method: requestOptions.method,
+      data: requestOptions.data,
+    });
+    return { requestOptions };
+  });
+
+  interceptor('didFetch', (response, error) => {
+    if (error) {
+      console.error('Error:', error);
+    } else {
+      console.log('Response:', response);
+    }
+    return { response, error };
+  });
+};
+```
+
+## Plugin Factory Pattern
+
+For configurable plugins, use a factory function:
+
+```typescript
+interface CachePluginOptions {
+  ttl: number; // Time to live in ms
+  storage?: Storage;
+}
+
+const cachePlugin = (options: CachePluginOptions): PluginType => {
+  const { ttl, storage = localStorage } = options;
+  const cache = new Map<string, { data: unknown; timestamp: number }>();
+
+  return (interceptor) => {
+    interceptor('willFetch', (requestOptions) => {
+      if (requestOptions.method !== 'GET') {
+        return { requestOptions };
+      }
+
+      const key = requestOptions.url;
+      const cached = cache.get(key);
+
+      if (cached && Date.now() - cached.timestamp < ttl) {
+        return {
+          requestOptions,
+          skipFetch: true,
+          response: cached.data,
+        };
+      }
+
+      return { requestOptions };
+    });
+
+    interceptor('didFetch', (response, error) => {
+      if (!error && response) {
+        // Cache successful responses
+        // Implementation depends on having access to the URL
+      }
+      return { response, error };
+    });
+  };
+};
+
+// Usage
+engine.use(cachePlugin({ ttl: 60000 })); // 1 minute cache
+```
+
+## Type Definitions
+
+```typescript
+type Hooks = {
+  initFetch: (partReqOptions: { path: string; method: Method }) => {
+    debug?: boolean;
+  };
+  
+  willFetch: (requestOptions: ProcessedRequestOptions<unknown>) => {
+    requestOptions: ProcessedRequestOptions<unknown>;
+    skipFetch?: boolean;
+    response?: unknown;
+  };
+  
+  didFetch: (response: unknown, error: unknown) => {
+    response: unknown;
+    error?: unknown;
+  };
+};
+
+type Interceptor = <T extends keyof Hooks>(
+  hook: T,
+  hookFunction: Hooks[T]
+) => void;
+
+type PluginType = (interceptor: Interceptor) => void;
+```
+
+## Best Practices
+
+1. **Keep plugins focused**: One plugin, one responsibility
+2. **Handle errors gracefully**: Always return `{ response, error }` in didFetch
+3. **Don't mutate**: Create new objects instead of mutating
+4. **Document options**: Use TypeScript interfaces for plugin options
+5. **Consider order**: Be aware of how your plugin interacts with others
+
+## Testing Plugins
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+import { describe, it, expect, beforeEach } from 'vitest';
+
+describe('myPlugin', () => {
+  beforeEach(() => {
+    FetchEngine.clearAllInstances();
+  });
+
+  it('should add custom header', async () => {
+    const calls: any[] = [];
+    const mockClient = async (options: any) => {
+      calls.push(options);
+      return { success: true };
+    };
+
+    const engine = new FetchEngine({
+      client: mockClient,
+      baseUrl: '/api',
+    });
+
+    engine.use(myPlugin);
+
+    // Make request and assert
+    // ...
+  });
+});
+```

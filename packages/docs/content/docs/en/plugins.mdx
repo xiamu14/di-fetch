@@ -1,0 +1,185 @@
+---
+title: Using Plugins
+description: Extend di-fetch with the plugin system
+---
+
+# Using Plugins
+
+Plugins are the primary way to extend di-fetch functionality. They hook into the request lifecycle to add features like serialization, mocking, logging, and error handling.
+
+## How Plugins Work
+
+A plugin is a function that receives an `interceptor` callback. You use this callback to register hooks at different lifecycle stages:
+
+```typescript
+type PluginType = (interceptor: Interceptor) => void;
+```
+
+## Registering Plugins
+
+Use the `use()` method on a FetchEngine instance:
+
+```typescript
+import { FetchEngine, serializeDataPlugin } from 'di-fetch';
+
+const engine = new FetchEngine({
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// Register a plugin
+engine.use(serializeDataPlugin);
+```
+
+## Lifecycle Hooks
+
+### initFetch
+
+Called before any processing begins. Use for initialization logic.
+
+```typescript
+interceptor('initFetch', (options) => {
+  // options: { path: string, method: Method }
+  console.log(`Starting request to ${options.path}`);
+  return { debug: true }; // Enable debug mode
+});
+```
+
+### willFetch
+
+Called before the HTTP request is made. Can modify request options or skip the request entirely.
+
+```typescript
+interceptor('willFetch', (requestOptions) => {
+  // Add authorization header
+  return {
+    requestOptions: {
+      ...requestOptions,
+      headers: {
+        ...requestOptions.headers,
+        Authorization: `Bearer ${getToken()}`,
+      },
+    },
+  };
+});
+```
+
+To skip the actual HTTP request (useful for mocking):
+
+```typescript
+interceptor('willFetch', (requestOptions) => {
+  if (requestOptions.url.includes('/mock')) {
+    return {
+      requestOptions,
+      skipFetch: true,
+      response: { mocked: true },
+    };
+  }
+  return { requestOptions };
+});
+```
+
+### didFetch
+
+Called after the HTTP request completes. Can transform the response or handle errors.
+
+```typescript
+interceptor('didFetch', (response, error) => {
+  if (error) {
+    // Log errors
+    console.error('Request failed:', error);
+  }
+  
+  // Transform response
+  return {
+    response: response?.data ?? response,
+    error,
+  };
+});
+```
+
+## Built-in Plugins
+
+### serializeDataPlugin
+
+Automatically converts GET request data to URL query parameters.
+
+```typescript
+import { serializeDataPlugin } from 'di-fetch';
+
+engine.use(serializeDataPlugin);
+
+// This request:
+await fetchProxy({
+  path: '/users',
+  method: 'GET',
+  data: { page: 1, limit: 10 },
+});
+
+// Becomes: GET /users?page=1&limit=10
+```
+
+### HTTPErrorsPlugin
+
+Handles HTTP status codes and throws structured errors.
+
+```typescript
+import { HTTPErrorsPlugin, isHTTPErrors } from 'di-fetch';
+
+engine.use(HTTPErrorsPlugin);
+
+try {
+  await fetchProxy({ path: '/protected', method: 'GET', data: undefined });
+} catch (error) {
+  if (isHTTPErrors(error)) {
+    console.log(error.statusCode); // "401"
+    console.log(error.explain);    // "Unauthorized"
+  }
+}
+```
+
+### mockPlugin
+
+Returns mock responses without making real HTTP calls.
+
+```typescript
+import { mockPlugin } from 'di-fetch';
+
+engine.use(mockPlugin([
+  {
+    urlReg: /\/users\/\d+/,
+    method: 'GET',
+    response: { id: 1, name: 'Mock User' },
+  },
+]));
+```
+
+### debugPlugin
+
+Enables debug logging for specific routes.
+
+```typescript
+import { debugPlugin } from 'di-fetch';
+
+engine.use(debugPlugin([
+  { path: '/users', method: 'GET' },
+  { path: '/orders', method: 'POST' },
+]));
+```
+
+## Plugin Order
+
+Plugins execute in registration order:
+
+```typescript
+engine.use(authPlugin);      // Runs first
+engine.use(loggingPlugin);   // Runs second
+engine.use(errorPlugin);     // Runs third
+```
+
+For `didFetch`, the order is reversed (last registered runs first on the response).
+
+## Next Steps
+
+- [Creating Plugins](/docs/creating-plugins) - Build your own plugins
+- [Multi-Instance](/docs/multi-instance) - Plugins per engine instance

@@ -1,0 +1,134 @@
+---
+title: Getting Started
+description: Set up di-fetch in your project
+---
+
+# Getting Started
+
+This guide will help you set up di-fetch in your project.
+
+## Installation
+
+```bash
+npm install di-fetch
+# or
+pnpm add di-fetch
+# or
+yarn add di-fetch
+```
+
+## Basic Setup
+
+### 1. Create a Client Function
+
+The client function is responsible for making the actual HTTP requests. You can use any HTTP library:
+
+```typescript
+import type { Client } from 'di-fetch';
+
+// Using native fetch
+export const fetchClient: Client = async (options) => {
+  const { url, method, headers, data } = options;
+  
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: method !== 'GET' ? JSON.stringify(data) : undefined,
+  });
+  
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  
+  return response.json();
+};
+```
+
+### 2. Initialize FetchEngine
+
+Create a `FetchEngine` instance at your application entry point:
+
+```typescript
+// src/lib/fetchEngine.ts
+import { FetchEngine } from 'di-fetch';
+import { fetchClient } from './client';
+
+new FetchEngine({
+  client: fetchClient,
+  baseUrl: 'https://api.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+```
+
+### 3. Import in Your Entry File
+
+Make sure to import the engine configuration at your app's entry point:
+
+```typescript
+// src/main.ts or src/index.ts
+import './lib/fetchEngine';
+// ... rest of your app
+```
+
+### 4. Make Requests
+
+Use `fetchProxy` to make type-safe requests:
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+// GET request
+const user = await fetchProxy<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+
+// POST request
+interface CreateUserRequest {
+  name: string;
+  email: string;
+}
+
+const newUser = await fetchProxy<CreateUserRequest, User>({
+  path: '/users',
+  method: 'POST',
+  data: {
+    name: 'John Doe',
+    email: 'john@example.com',
+  },
+});
+```
+
+## Using Plugins
+
+Enhance your fetch with built-in plugins:
+
+```typescript
+import { FetchEngine, serializeDataPlugin, HTTPErrorsPlugin } from 'di-fetch';
+
+const engine = new FetchEngine({
+  client: fetchClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// Automatically serialize GET query parameters
+engine.use(serializeDataPlugin);
+
+// Handle HTTP errors
+engine.use(HTTPErrorsPlugin);
+```
+
+## Next Steps
+
+- [FetchEngine API](/docs/fetch-engine) - Deep dive into FetchEngine
+- [Multi-Instance](/docs/multi-instance) - Use multiple API endpoints
+- [Plugins](/docs/plugins) - Learn about available plugins

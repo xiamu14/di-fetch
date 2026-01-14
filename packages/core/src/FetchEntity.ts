@@ -1,20 +1,25 @@
 import FetchEngine from "./FetchEngine";
-import { DataObject, RequestData, RequestOptions } from "./type";
+import { DataObject, RequestData, RequestOptions, ProcessedRequestOptions } from "./type";
+
+export interface FetchEntityOptions {
+  debug?: boolean;
+  engineKey?: string;
+}
 
 export default class FetchEntity {
   engine: FetchEngine;
   response: unknown;
   error: unknown;
-  debug: Boolean;
-  constructor(option?: { debug?: boolean }) {
-    this.engine = FetchEngine.getInstance();
-    if (option) {
-      this.debug = option.debug ?? false;
-    }
+  debug: boolean;
+
+  constructor(options?: FetchEntityOptions) {
+    this.engine = FetchEngine.getInstance(options?.engineKey);
+    this.debug = options?.debug ?? false;
   }
-  async fetch<Req extends RequestData, Res>(
-    options: RequestOptions<Req>
-  ): Promise<Res> {
+
+  async fetch<TReq extends RequestData, TRes>(
+    options: RequestOptions<TReq>
+  ): Promise<TRes> {
     const {
       headers: globalHeaders,
       baseUrl,
@@ -24,7 +29,6 @@ export default class FetchEntity {
     const { initFetch, willFetch, didFetch } = interceptors;
     const { path, method, headers: instanceHeaders, data } = options;
 
-    // ---- exec initFetch hooks ----
     for (const plugin of initFetch) {
       const result = plugin({ path, method });
 
@@ -33,58 +37,52 @@ export default class FetchEntity {
         console.group(`${path} [${method}]`);
       }
     }
-    // ---- end ----
 
     let next = true;
-    // this.debug = debug ?? false;
-    // willFetch
     const url = `${baseUrl}${path}`;
 
     const headers = { ...globalHeaders, ...instanceHeaders };
-    // ---- combine global options and instance options ----
-    let requestOptions = { method, headers, url, data };
-    this.log("info", "requestOptions", requestOptions);
+    let requestOptions: ProcessedRequestOptions<TReq> = { method, headers, url, data };
+    this.log("info", "requestOptions", requestOptions as DataObject);
 
-    // ---- end ----
-
-    // ---- exec willFetch hooks ----
     for (const plugin of willFetch) {
-      const result = plugin(requestOptions);
-      requestOptions = result?.requestOptions as any;
+      const result = plugin(requestOptions as ProcessedRequestOptions<unknown>);
+      if (result?.requestOptions) {
+        requestOptions = result.requestOptions as ProcessedRequestOptions<TReq>;
+      }
       if (result?.skipFetch) {
         this.response = result?.response;
         next = false;
         break;
       }
     }
-    // ---- end ----
+
     if (next) {
-      // fetching
       try {
-        this.response = await client<Req, Res>(requestOptions);
+        this.response = await client<TReq, TRes>(requestOptions as ProcessedRequestOptions<TReq>);
         this.log("info", "response", this.response as DataObject);
       } catch (error) {
         this.error = error;
       } finally {
-        // ---- exec didFetch hooks ----
         for (const plugin of didFetch) {
-          const result = plugin(this.response as Res, this.error);
+          const result = plugin(this.response, this.error);
           this.response = result.response;
           this.error = result.error;
         }
-        // ---- end ----
       }
     }
+
     if (this.debug) {
       console.groupEnd();
     }
-    // return
+
     if (this.error) {
       throw this.error;
     }
-    return this.response as Res;
+    return this.response as TRes;
   }
-  log(level: "info" | "warn" | "error", group: string, data: DataObject) {
+
+  log(level: "info" | "warn" | "error", group: string, data: DataObject): void {
     if (this.debug) {
       const colors = { info: "#4096ff", error: "#ff4d4f", warn: "#ffa940" };
       console[level](

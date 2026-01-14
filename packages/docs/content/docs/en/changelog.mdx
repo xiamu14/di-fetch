@@ -1,0 +1,112 @@
+---
+title: Changelog
+description: Version history and release notes
+---
+
+# Changelog
+
+All notable changes to di-fetch will be documented here.
+
+## v0.2.0 (Upcoming)
+
+### 🚀 New Features
+
+#### Multi-Instance Support
+
+FetchEngine now supports multiple instances with unique keys. Perfect for applications that need to communicate with multiple API backends.
+
+```typescript
+// Create named instances
+new FetchEngine({ key: 'auth', client, baseUrl: '/auth-api' });
+new FetchEngine({ key: 'payment', client, baseUrl: '/payment-api' });
+
+// Use specific engine
+const entity = new FetchEntity({ engineKey: 'auth' });
+await fetchProxy(options, { engineKey: 'auth' });
+```
+
+#### New Static Methods
+
+- `FetchEngine.getInstance(key?)` - Get instance by key
+- `FetchEngine.destroyInstance(key?)` - Remove instance
+- `FetchEngine.getInstanceKeys()` - List all instance keys
+- `FetchEngine.clearAllInstances()` - Remove all instances (useful for testing)
+
+### 🔄 Breaking Changes
+
+#### Renamed: fetchX → fetchProxy
+
+`fetchX` has been renamed to `fetchProxy` for clarity. The old name is deprecated and will be removed in the next major version.
+
+```typescript
+// Before (deprecated)
+import { fetchX } from 'di-fetch';
+
+// After
+import { fetchProxy } from 'di-fetch';
+```
+
+### 🛠️ Improvements
+
+#### Type Safety
+
+- Removed all `any` types from the codebase
+- Replaced with proper generics and `unknown`
+- Better type inference for request/response types
+
+#### FetchEntity Enhancements
+
+- New `engineKey` option in constructor
+- Explicit `FetchEntityOptions` interface exported
+
+---
+
+## v0.1.4
+
+### Features
+
+- Initial public release
+- FetchEngine singleton pattern
+- Plugin system with lifecycle hooks
+- Built-in plugins:
+  - `serializeDataPlugin`
+  - `mockPlugin`
+  - `debugPlugin`
+  - `HTTPErrorsPlugin`
+- TypeScript support
+
+---
+
+## Migration Guide
+
+### From v0.1.x to v0.2.0
+
+1. **Update imports**: Replace `fetchX` with `fetchProxy`
+
+```typescript
+// Before
+import { fetchX } from 'di-fetch';
+const data = await fetchX({ ... });
+
+// After
+import { fetchProxy } from 'di-fetch';
+const data = await fetchProxy({ ... });
+```
+
+2. **Multi-instance**: If you were using FetchEngine.instance directly, use `getInstance()` instead
+
+```typescript
+// Before
+const engine = FetchEngine.instance;
+
+// After
+const engine = FetchEngine.getInstance();
+```
+
+3. **Testing**: Use `clearAllInstances()` in test setup
+
+```typescript
+beforeEach(() => {
+  FetchEngine.clearAllInstances();
+});
+```

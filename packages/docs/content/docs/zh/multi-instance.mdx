@@ -1,0 +1,224 @@
+---
+title: 多实例
+description: 为不同 API 端点使用多个 FetchEngine 实例
+---
+
+# 多实例支持
+
+di-fetch 支持创建多个 `FetchEngine` 实例，每个实例有自己的配置。当你的应用需要与多个 API 后端通信时，这非常有用。
+
+## 使用场景
+
+- **多个 API 后端**：连接不同的微服务
+- **不同的认证方式**：为不同 API 使用不同的认证令牌
+- **环境隔离**：开发、预发布、生产环境端点
+- **第三方 API**：集成多个外部服务
+
+## 创建命名实例
+
+使用 `key` 选项创建命名实例：
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+// 主 API
+new FetchEngine({
+  key: 'main',
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// 认证 API
+new FetchEngine({
+  key: 'auth',
+  client: myClient,
+  baseUrl: 'https://auth.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// 支付 API
+new FetchEngine({
+  key: 'payment',
+  client: myClient,
+  baseUrl: 'https://payment.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-API-Key': 'payment-api-key',
+  },
+});
+```
+
+## 使用命名实例
+
+### 使用 FetchEntity
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+// 使用认证 API
+const authEntity = new FetchEntity({ engineKey: 'auth' });
+const token = await authEntity.fetch({
+  path: '/login',
+  method: 'POST',
+  data: { username: 'user', password: 'pass' },
+});
+
+// 使用主 API
+const mainEntity = new FetchEntity({ engineKey: 'main' });
+const users = await mainEntity.fetch({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+
+// 使用支付 API
+const paymentEntity = new FetchEntity({ engineKey: 'payment' });
+const order = await paymentEntity.fetch({
+  path: '/orders',
+  method: 'POST',
+  data: { amount: 100 },
+});
+```
+
+### 使用 fetchProxy
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+// 指定使用哪个引擎
+const user = await fetchProxy(
+  { path: '/me', method: 'GET', data: undefined },
+  { engineKey: 'auth' }
+);
+
+const products = await fetchProxy(
+  { path: '/products', method: 'GET', data: undefined },
+  { engineKey: 'main' }
+);
+```
+
+## 默认实例
+
+当没有提供 `key` 时，di-fetch 使用默认实例（`__default__`）：
+
+```typescript
+// 这些是等效的
+new FetchEngine({ client, baseUrl });
+new FetchEngine({ key: '__default__', client, baseUrl });
+
+// 都使用默认实例
+new FetchEntity();
+new FetchEntity({ engineKey: '__default__' });
+
+// 也使用默认实例
+fetchProxy({ path: '/api', method: 'GET', data: undefined });
+```
+
+## 管理实例
+
+### 检查已注册的实例
+
+```typescript
+const keys = FetchEngine.getInstanceKeys();
+console.log(keys); // ['__default__', 'auth', 'payment']
+```
+
+### 获取实例引用
+
+```typescript
+const authEngine = FetchEngine.getInstance('auth');
+authEngine.setHeaders({ 'Authorization': 'Bearer new-token' });
+```
+
+### 销毁实例
+
+```typescript
+// 移除特定实例
+FetchEngine.destroyInstance('temp');
+
+// 移除默认实例
+FetchEngine.destroyInstance();
+
+// 清除所有（适用于测试）
+FetchEngine.clearAllInstances();
+```
+
+## 实例特定的插件
+
+每个实例可以有自己的插件：
+
+```typescript
+const authEngine = new FetchEngine({
+  key: 'auth',
+  client: myClient,
+  baseUrl: 'https://auth.api.com',
+});
+
+// 只应用于 auth 引擎
+authEngine.use(debugPlugin([{ path: '/login', method: 'POST' }]));
+
+const mainEngine = new FetchEngine({
+  key: 'main',
+  client: myClient,
+  baseUrl: 'https://api.com',
+});
+
+// 只应用于 main 引擎
+mainEngine.use(serializeDataPlugin);
+mainEngine.use(HTTPErrorsPlugin);
+```
+
+## 实际示例
+
+这是一个包含多个 API 的完整示例：
+
+```typescript
+// src/lib/engines.ts
+import { FetchEngine, serializeDataPlugin, HTTPErrorsPlugin } from 'di-fetch';
+import { fetchClient } from './client';
+
+// 公共 API（无需认证）
+const publicEngine = new FetchEngine({
+  key: 'public',
+  client: fetchClient,
+  baseUrl: 'https://api.example.com/public',
+});
+publicEngine.use(serializeDataPlugin);
+
+// 私有 API（需要认证）
+const privateEngine = new FetchEngine({
+  key: 'private',
+  client: fetchClient,
+  baseUrl: 'https://api.example.com/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+privateEngine.use(serializeDataPlugin);
+privateEngine.use(HTTPErrorsPlugin);
+
+// 动态添加认证令牌
+export function setAuthToken(token: string) {
+  FetchEngine.getInstance('private').setHeaders({
+    Authorization: `Bearer ${token}`,
+  });
+}
+
+// src/api/users.ts
+import { fetchProxy } from 'di-fetch';
+
+export async function getPublicProfile(userId: string) {
+  return fetchProxy(
+    { path: `/users/${userId}`, method: 'GET', data: undefined },
+    { engineKey: 'public' }
+  );
+}
+
+export async function getMyProfile() {
+  return fetchProxy(
+    { path: '/me', method: 'GET', data: undefined },
+    { engineKey: 'private' }
+  );
+}
+```

@@ -1,0 +1,223 @@
+---
+title: 创建插件
+description: 为 di-fetch 构建自定义插件
+---
+
+# 创建插件
+
+本指南展示如何创建自定义插件，用你自己的功能扩展 di-fetch。
+
+## 插件结构
+
+插件是一个接收 interceptor 并注册钩子的函数：
+
+```typescript
+import type { PluginType } from 'di-fetch';
+
+const myPlugin: PluginType = (interceptor) => {
+  interceptor('initFetch', (options) => {
+    // 处理前调用
+    return {};
+  });
+
+  interceptor('willFetch', (requestOptions) => {
+    // HTTP 请求前调用
+    return { requestOptions };
+  });
+
+  interceptor('didFetch', (response, error) => {
+    // HTTP 请求后调用
+    return { response, error };
+  });
+};
+```
+
+## 示例：认证插件
+
+为所有请求添加认证头：
+
+```typescript
+const authPlugin: PluginType = (interceptor) => {
+  interceptor('willFetch', (requestOptions) => {
+    const token = localStorage.getItem('auth_token');
+    
+    if (!token) {
+      return { requestOptions };
+    }
+
+    return {
+      requestOptions: {
+        ...requestOptions,
+        headers: {
+          ...requestOptions.headers,
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    };
+  });
+};
+
+engine.use(authPlugin);
+```
+
+## 示例：重试插件
+
+自动重试失败的请求：
+
+```typescript
+const retryPlugin: PluginType = (interceptor) => {
+  interceptor('didFetch', async (response, error) => {
+    if (error && error.message.includes('Network')) {
+      // 重试逻辑放这里
+      console.log('请求失败，考虑重试');
+    }
+    return { response, error };
+  });
+};
+```
+
+## 示例：日志插件
+
+记录所有请求和响应：
+
+```typescript
+const loggingPlugin: PluginType = (interceptor) => {
+  interceptor('initFetch', ({ path, method }) => {
+    console.log(`[${method}] ${path} - 开始`);
+    return {};
+  });
+
+  interceptor('willFetch', (requestOptions) => {
+    console.log('请求:', {
+      url: requestOptions.url,
+      method: requestOptions.method,
+      data: requestOptions.data,
+    });
+    return { requestOptions };
+  });
+
+  interceptor('didFetch', (response, error) => {
+    if (error) {
+      console.error('错误:', error);
+    } else {
+      console.log('响应:', response);
+    }
+    return { response, error };
+  });
+};
+```
+
+## 插件工厂模式
+
+对于可配置的插件，使用工厂函数：
+
+```typescript
+interface CachePluginOptions {
+  ttl: number; // 存活时间（毫秒）
+  storage?: Storage;
+}
+
+const cachePlugin = (options: CachePluginOptions): PluginType => {
+  const { ttl, storage = localStorage } = options;
+  const cache = new Map<string, { data: unknown; timestamp: number }>();
+
+  return (interceptor) => {
+    interceptor('willFetch', (requestOptions) => {
+      if (requestOptions.method !== 'GET') {
+        return { requestOptions };
+      }
+
+      const key = requestOptions.url;
+      const cached = cache.get(key);
+
+      if (cached && Date.now() - cached.timestamp < ttl) {
+        return {
+          requestOptions,
+          skipFetch: true,
+          response: cached.data,
+        };
+      }
+
+      return { requestOptions };
+    });
+
+    interceptor('didFetch', (response, error) => {
+      if (!error && response) {
+        // 缓存成功响应
+        // 实现取决于是否能访问 URL
+      }
+      return { response, error };
+    });
+  };
+};
+
+// 使用
+engine.use(cachePlugin({ ttl: 60000 })); // 1 分钟缓存
+```
+
+## 类型定义
+
+```typescript
+type Hooks = {
+  initFetch: (partReqOptions: { path: string; method: Method }) => {
+    debug?: boolean;
+  };
+  
+  willFetch: (requestOptions: ProcessedRequestOptions<unknown>) => {
+    requestOptions: ProcessedRequestOptions<unknown>;
+    skipFetch?: boolean;
+    response?: unknown;
+  };
+  
+  didFetch: (response: unknown, error: unknown) => {
+    response: unknown;
+    error?: unknown;
+  };
+};
+
+type Interceptor = <T extends keyof Hooks>(
+  hook: T,
+  hookFunction: Hooks[T]
+) => void;
+
+type PluginType = (interceptor: Interceptor) => void;
+```
+
+## 最佳实践
+
+1. **保持插件专注**：一个插件，一个职责
+2. **优雅处理错误**：在 didFetch 中始终返回 `{ response, error }`
+3. **不要直接修改**：创建新对象而不是直接修改
+4. **文档化选项**：使用 TypeScript 接口定义插件选项
+5. **考虑顺序**：注意你的插件如何与其他插件交互
+
+## 测试插件
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+import { describe, it, expect, beforeEach } from 'vitest';
+
+describe('myPlugin', () => {
+  beforeEach(() => {
+    FetchEngine.clearAllInstances();
+  });
+
+  it('should add custom header', async () => {
+    const calls: any[] = [];
+    const mockClient = async (options: any) => {
+      calls.push(options);
+      return { success: true };
+    };
+
+    const engine = new FetchEngine({
+      client: mockClient,
+      baseUrl: '/api',
+    });
+
+    engine.use(myPlugin);
+
+    // 发起请求并断言
+    // ...
+  });
+});
+```

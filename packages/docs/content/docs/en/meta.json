@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "getting-started",
+    "---API Reference---",
+    "fetch-engine",
+    "fetch-entity",
+    "fetch-proxy",
+    "---Guides---",
+    "multi-instance",
+    "plugins",
+    "creating-plugins",
+    "---Resources---",
+    "changelog"
+  ]
+}

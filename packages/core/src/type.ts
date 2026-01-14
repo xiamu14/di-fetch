@@ -57,7 +57,7 @@ export type Hooks = {
 
 /** fetch 生命周期 */
 export type HookType = keyof Hooks;
-export type DataObject = Record<string, any>;
+export type DataObject = Record<string, unknown>;
 
 export type Client = <Req extends RequestData, Res>(
   options: ProcessedRequestOptions<Req>

@@ -1,0 +1,185 @@
+---
+title: 使用插件
+description: 使用插件系统扩展 di-fetch
+---
+
+# 使用插件
+
+插件是扩展 di-fetch 功能的主要方式。它们介入请求生命周期，添加序列化、模拟、日志记录和错误处理等功能。
+
+## 插件工作原理
+
+插件是一个接收 `interceptor` 回调的函数。你使用这个回调在不同的生命周期阶段注册钩子：
+
+```typescript
+type PluginType = (interceptor: Interceptor) => void;
+```
+
+## 注册插件
+
+使用 FetchEngine 实例的 `use()` 方法：
+
+```typescript
+import { FetchEngine, serializeDataPlugin } from 'di-fetch';
+
+const engine = new FetchEngine({
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// 注册插件
+engine.use(serializeDataPlugin);
+```
+
+## 生命周期钩子
+
+### initFetch
+
+在任何处理开始前调用。用于初始化逻辑。
+
+```typescript
+interceptor('initFetch', (options) => {
+  // options: { path: string, method: Method }
+  console.log(`开始请求 ${options.path}`);
+  return { debug: true }; // 启用调试模式
+});
+```
+
+### willFetch
+
+在 HTTP 请求发起前调用。可以修改请求选项或完全跳过请求。
+
+```typescript
+interceptor('willFetch', (requestOptions) => {
+  // 添加授权头
+  return {
+    requestOptions: {
+      ...requestOptions,
+      headers: {
+        ...requestOptions.headers,
+        Authorization: `Bearer ${getToken()}`,
+      },
+    },
+  };
+});
+```
+
+跳过实际 HTTP 请求（用于模拟）：
+
+```typescript
+interceptor('willFetch', (requestOptions) => {
+  if (requestOptions.url.includes('/mock')) {
+    return {
+      requestOptions,
+      skipFetch: true,
+      response: { mocked: true },
+    };
+  }
+  return { requestOptions };
+});
+```
+
+### didFetch
+
+在 HTTP 请求完成后调用。可以转换响应或处理错误。
+
+```typescript
+interceptor('didFetch', (response, error) => {
+  if (error) {
+    // 记录错误
+    console.error('请求失败:', error);
+  }
+  
+  // 转换响应
+  return {
+    response: response?.data ?? response,
+    error,
+  };
+});
+```
+
+## 内置插件
+
+### serializeDataPlugin
+
+自动将 GET 请求数据转换为 URL 查询参数。
+
+```typescript
+import { serializeDataPlugin } from 'di-fetch';
+
+engine.use(serializeDataPlugin);
+
+// 这个请求：
+await fetchProxy({
+  path: '/users',
+  method: 'GET',
+  data: { page: 1, limit: 10 },
+});
+
+// 变成: GET /users?page=1&limit=10
+```
+
+### HTTPErrorsPlugin
+
+处理 HTTP 状态码并抛出结构化错误。
+
+```typescript
+import { HTTPErrorsPlugin, isHTTPErrors } from 'di-fetch';
+
+engine.use(HTTPErrorsPlugin);
+
+try {
+  await fetchProxy({ path: '/protected', method: 'GET', data: undefined });
+} catch (error) {
+  if (isHTTPErrors(error)) {
+    console.log(error.statusCode); // "401"
+    console.log(error.explain);    // "Unauthorized"
+  }
+}
+```
+
+### mockPlugin
+
+返回模拟响应，不发起真实 HTTP 调用。
+
+```typescript
+import { mockPlugin } from 'di-fetch';
+
+engine.use(mockPlugin([
+  {
+    urlReg: /\/users\/\d+/,
+    method: 'GET',
+    response: { id: 1, name: '模拟用户' },
+  },
+]));
+```
+
+### debugPlugin
+
+为特定路由启用调试日志。
+
+```typescript
+import { debugPlugin } from 'di-fetch';
+
+engine.use(debugPlugin([
+  { path: '/users', method: 'GET' },
+  { path: '/orders', method: 'POST' },
+]));
+```
+
+## 插件顺序
+
+插件按注册顺序执行：
+
+```typescript
+engine.use(authPlugin);      // 第一个执行
+engine.use(loggingPlugin);   // 第二个执行
+engine.use(errorPlugin);     // 第三个执行
+```
+
+对于 `didFetch`，顺序相反（最后注册的最先处理响应）。
+
+## 下一步
+
+- [创建插件](/zh/docs/creating-plugins) - 构建你自己的插件
+- [多实例](/zh/docs/multi-instance) - 每个引擎实例的插件

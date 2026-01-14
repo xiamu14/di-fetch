@@ -1,0 +1,117 @@
+---
+title: Introduction
+description: A dependency injection based fetch network request management library
+---
+
+# di-fetch
+
+**di-fetch** is a lightweight, type-safe fetch wrapper library built on the **dependency injection** pattern. It provides a clean, extensible architecture for managing network requests across your application.
+
+## Why di-fetch?
+
+Traditional fetch wrappers often force you to use specific HTTP libraries or impose rigid patterns. di-fetch takes a different approach:
+
+- **Your client, your rules**: Inject any HTTP implementation you prefer
+- **Isolated contexts**: Multiple API endpoints with separate configurations
+- **Extensible by design**: Plugin system hooks into every request lifecycle stage
+- **Type safety first**: Full TypeScript generics support
+
+## Core Concepts
+
+### FetchEngine
+
+The central configuration hub. It stores your client function, base URL, headers, and plugins. You initialize it once at application startup.
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+new FetchEngine({
+  client: myHttpClient,
+  baseUrl: 'https://api.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+```
+
+### FetchEntity
+
+The request executor. Each entity is associated with a FetchEngine instance and handles individual requests.
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+const entity = new FetchEntity();
+const data = await entity.fetch({ path: '/users', method: 'GET', data: undefined });
+```
+
+### fetchProxy
+
+A convenience function that creates a FetchEntity internally. Perfect for simple use cases.
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+const user = await fetchProxy({ path: '/users/1', method: 'GET', data: undefined });
+```
+
+### Plugins
+
+Functions that hook into the request lifecycle. Built-in plugins include:
+
+| Plugin | Purpose |
+|--------|---------|
+| `serializeDataPlugin` | Converts GET request data to query string |
+| `mockPlugin` | Returns mock data for matched requests |
+| `debugPlugin` | Logs request/response for specific routes |
+| `HTTPErrorsPlugin` | Converts HTTP errors to typed exceptions |
+
+## Feature Overview
+
+| Feature | Description |
+|---------|-------------|
+| **Dependency Injection** | Bring your own fetch client (axios, ky, native fetch, etc.) |
+| **Multi-Instance** | Create named engine instances for different API endpoints |
+| **Plugin System** | Hook into `initFetch`, `willFetch`, `didFetch` lifecycle |
+| **Type Safe** | Generic types for request/response with full inference |
+| **Zero Lock-in** | No dependencies on specific HTTP libraries |
+| **Tree-shakeable** | Import only what you use |
+
+## Quick Start
+
+```typescript
+import { FetchEngine, fetchProxy, serializeDataPlugin } from 'di-fetch';
+
+// 1. Create a client function
+const client = async (options) => {
+  const res = await fetch(options.url, {
+    method: options.method,
+    headers: options.headers,
+    body: options.method !== 'GET' ? JSON.stringify(options.data) : undefined,
+  });
+  return res.json();
+};
+
+// 2. Initialize engine
+const engine = new FetchEngine({
+  client,
+  baseUrl: 'https://api.example.com',
+});
+
+// 3. Add plugins
+engine.use(serializeDataPlugin);
+
+// 4. Make requests
+interface User { id: number; name: string; }
+
+const user = await fetchProxy<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+```
+
+## Next Steps
+
+- [Getting Started](/docs/getting-started) - Step-by-step setup guide
+- [FetchEngine API](/docs/fetch-engine) - Complete engine configuration
+- [Plugins Guide](/docs/plugins) - Using and understanding plugins
+- [Multi-Instance](/docs/multi-instance) - Managing multiple API endpoints

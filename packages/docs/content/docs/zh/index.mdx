@@ -1,0 +1,117 @@
+---
+title: 介绍
+description: 基于依赖注入的 fetch 网络请求管理库
+---
+
+# di-fetch
+
+**di-fetch** 是一个轻量级、类型安全的 fetch 封装库，基于**依赖注入**模式构建。它提供了简洁、可扩展的架构来管理应用中的网络请求。
+
+## 为什么选择 di-fetch？
+
+传统的 fetch 封装库通常强制你使用特定的 HTTP 库或施加固定的模式。di-fetch 采用不同的方式：
+
+- **你的客户端，你做主**：注入任何你喜欢的 HTTP 实现
+- **隔离的上下文**：多个 API 端点可以有独立配置
+- **可扩展设计**：插件系统可以介入请求生命周期的每个阶段
+- **类型优先**：完整的 TypeScript 泛型支持
+
+## 核心概念
+
+### FetchEngine
+
+核心配置中心。它存储你的客户端函数、基础 URL、请求头和插件。在应用启动时初始化一次。
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+new FetchEngine({
+  client: myHttpClient,
+  baseUrl: 'https://api.example.com',
+  headers: { 'Content-Type': 'application/json' },
+});
+```
+
+### FetchEntity
+
+请求执行器。每个实体关联一个 FetchEngine 实例，负责处理单个请求。
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+const entity = new FetchEntity();
+const data = await entity.fetch({ path: '/users', method: 'GET', data: undefined });
+```
+
+### fetchProxy
+
+一个便捷函数，内部创建 FetchEntity。适合简单场景。
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+const user = await fetchProxy({ path: '/users/1', method: 'GET', data: undefined });
+```
+
+### 插件
+
+介入请求生命周期的函数。内置插件包括：
+
+| 插件 | 用途 |
+|------|------|
+| `serializeDataPlugin` | 将 GET 请求数据转换为查询字符串 |
+| `mockPlugin` | 为匹配的请求返回模拟数据 |
+| `debugPlugin` | 为特定路由记录请求/响应日志 |
+| `HTTPErrorsPlugin` | 将 HTTP 错误转换为类型化异常 |
+
+## 功能概览
+
+| 功能 | 描述 |
+|------|------|
+| **依赖注入** | 使用你自己的 fetch 客户端（axios、ky、原生 fetch 等） |
+| **多实例** | 为不同 API 端点创建命名的引擎实例 |
+| **插件系统** | 介入 `initFetch`、`willFetch`、`didFetch` 生命周期 |
+| **类型安全** | 请求/响应的泛型类型，完整推断 |
+| **零锁定** | 不依赖特定的 HTTP 库 |
+| **可摇树** | 只导入你使用的部分 |
+
+## 快速开始
+
+```typescript
+import { FetchEngine, fetchProxy, serializeDataPlugin } from 'di-fetch';
+
+// 1. 创建客户端函数
+const client = async (options) => {
+  const res = await fetch(options.url, {
+    method: options.method,
+    headers: options.headers,
+    body: options.method !== 'GET' ? JSON.stringify(options.data) : undefined,
+  });
+  return res.json();
+};
+
+// 2. 初始化引擎
+const engine = new FetchEngine({
+  client,
+  baseUrl: 'https://api.example.com',
+});
+
+// 3. 添加插件
+engine.use(serializeDataPlugin);
+
+// 4. 发起请求
+interface User { id: number; name: string; }
+
+const user = await fetchProxy<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+```
+
+## 下一步
+
+- [快速开始](/zh/docs/getting-started) - 分步设置指南
+- [FetchEngine API](/zh/docs/fetch-engine) - 完整引擎配置
+- [插件指南](/zh/docs/plugins) - 使用和理解插件
+- [多实例](/zh/docs/multi-instance) - 管理多个 API 端点

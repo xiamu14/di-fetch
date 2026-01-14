@@ -4,7 +4,12 @@
     "amend": "pnpm -r --filter=di-fetch run build && pnpm add di-fetch -r --filter next-demo",
     "next-demo:dev": "pnpm -r --filter=next-demo run dev",
     "demo:orval": "pnpm -r --filter=demo run orval",
-    "release": "cd packages/core && npx renew-it"
+    "release": "cd packages/core && npx renew-it",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "publish": "pnpm -r --filter=di-fetch run build && changeset publish",
+    "docs:dev": "pnpm -r --filter=docs run dev",
+    "docs:build": "pnpm -r --filter=docs run build"
   },
   "keywords": [],
   "author": "ben",
@@ -16,6 +21,7 @@
     "immer": "^10.0.2"
   },
   "devDependencies": {
+    "@changesets/cli": "^2.29.8",
     "eslint-config-alloy": "^5.1.2"
   }
 }

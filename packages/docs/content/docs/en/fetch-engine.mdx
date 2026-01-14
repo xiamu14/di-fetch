@@ -1,0 +1,148 @@
+---
+title: FetchEngine
+description: The core engine for managing fetch configurations
+---
+
+# FetchEngine
+
+`FetchEngine` is the core class that manages your fetch configuration, including the client, base URL, headers, and plugins.
+
+## Constructor
+
+```typescript
+new FetchEngine(options: FetchEngineOptions)
+```
+
+### Options
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `key` | `string` | No | Unique identifier for the instance. Defaults to `__default__` |
+| `client` | `Client` | Yes | The function that performs the actual HTTP request |
+| `baseUrl` | `string` | Yes | Base URL for all requests |
+| `headers` | `HeadersObject` | No | Default headers for all requests |
+
+### Example
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+const engine = new FetchEngine({
+  key: 'main-api',
+  client: myFetchClient,
+  baseUrl: 'https://api.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer token',
+  },
+});
+```
+
+## Static Methods
+
+### `getInstance(key?: string)`
+
+Get an existing FetchEngine instance.
+
+```typescript
+const engine = FetchEngine.getInstance(); // Default instance
+const authEngine = FetchEngine.getInstance('auth'); // Named instance
+```
+
+Throws an error if the instance doesn't exist.
+
+### `destroyInstance(key?: string)`
+
+Destroy an instance and remove it from the registry.
+
+```typescript
+FetchEngine.destroyInstance('temp'); // Destroy named instance
+FetchEngine.destroyInstance(); // Destroy default instance
+```
+
+Returns `true` if destroyed, `false` if instance didn't exist.
+
+### `getInstanceKeys()`
+
+Get all registered instance keys.
+
+```typescript
+const keys = FetchEngine.getInstanceKeys();
+// ['__default__', 'auth', 'payment']
+```
+
+### `clearAllInstances()`
+
+Remove all registered instances. Useful for testing.
+
+```typescript
+FetchEngine.clearAllInstances();
+```
+
+## Instance Methods
+
+### `setHeaders(headers: HeadersObject)`
+
+Add or update headers.
+
+```typescript
+engine.setHeaders({
+  'Authorization': 'Bearer new-token',
+});
+```
+
+### `removeHeader(key: string)`
+
+Remove a specific header.
+
+```typescript
+engine.removeHeader('Authorization');
+```
+
+### `use(plugin: PluginType)`
+
+Register a plugin.
+
+```typescript
+import { serializeDataPlugin } from 'di-fetch';
+
+engine.use(serializeDataPlugin);
+```
+
+### `interceptor(hook, hookFunction)`
+
+Register an interceptor directly.
+
+```typescript
+engine.interceptor('willFetch', (options) => {
+  console.log('About to fetch:', options.url);
+  return { requestOptions: options };
+});
+```
+
+## Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `key` | `string` | Instance identifier |
+| `client` | `Client` | The fetch client function |
+| `baseUrl` | `string` | Base URL for requests |
+| `headers` | `HeadersObject` | Current headers |
+| `interceptors` | `Interceptors` | Registered interceptors |
+
+## Client Type
+
+The `Client` type defines the interface for your fetch function:
+
+```typescript
+type Client = <Req extends RequestData, Res>(
+  options: ProcessedRequestOptions<Req>
+) => Promise<Res>;
+
+interface ProcessedRequestOptions<Req> {
+  url: string;
+  method: Method;
+  headers: HeadersObject;
+  data: Req;
+}
+```

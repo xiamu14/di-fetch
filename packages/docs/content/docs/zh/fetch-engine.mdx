@@ -1,0 +1,148 @@
+---
+title: FetchEngine
+description: 管理 fetch 配置的核心引擎
+---
+
+# FetchEngine
+
+`FetchEngine` 是管理 fetch 配置的核心类，包括客户端、基础 URL、请求头和插件。
+
+## 构造函数
+
+```typescript
+new FetchEngine(options: FetchEngineOptions)
+```
+
+### 选项
+
+| 属性 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `key` | `string` | 否 | 实例的唯一标识符。默认为 `__default__` |
+| `client` | `Client` | 是 | 执行实际 HTTP 请求的函数 |
+| `baseUrl` | `string` | 是 | 所有请求的基础 URL |
+| `headers` | `HeadersObject` | 否 | 所有请求的默认请求头 |
+
+### 示例
+
+```typescript
+import { FetchEngine } from 'di-fetch';
+
+const engine = new FetchEngine({
+  key: 'main-api',
+  client: myFetchClient,
+  baseUrl: 'https://api.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer token',
+  },
+});
+```
+
+## 静态方法
+
+### `getInstance(key?: string)`
+
+获取现有的 FetchEngine 实例。
+
+```typescript
+const engine = FetchEngine.getInstance(); // 默认实例
+const authEngine = FetchEngine.getInstance('auth'); // 命名实例
+```
+
+如果实例不存在，会抛出错误。
+
+### `destroyInstance(key?: string)`
+
+销毁实例并从注册表中移除。
+
+```typescript
+FetchEngine.destroyInstance('temp'); // 销毁命名实例
+FetchEngine.destroyInstance(); // 销毁默认实例
+```
+
+如果销毁成功返回 `true`，如果实例不存在返回 `false`。
+
+### `getInstanceKeys()`
+
+获取所有已注册的实例 key。
+
+```typescript
+const keys = FetchEngine.getInstanceKeys();
+// ['__default__', 'auth', 'payment']
+```
+
+### `clearAllInstances()`
+
+移除所有已注册的实例。适用于测试。
+
+```typescript
+FetchEngine.clearAllInstances();
+```
+
+## 实例方法
+
+### `setHeaders(headers: HeadersObject)`
+
+添加或更新请求头。
+
+```typescript
+engine.setHeaders({
+  'Authorization': 'Bearer new-token',
+});
+```
+
+### `removeHeader(key: string)`
+
+移除特定的请求头。
+
+```typescript
+engine.removeHeader('Authorization');
+```
+
+### `use(plugin: PluginType)`
+
+注册插件。
+
+```typescript
+import { serializeDataPlugin } from 'di-fetch';
+
+engine.use(serializeDataPlugin);
+```
+
+### `interceptor(hook, hookFunction)`
+
+直接注册拦截器。
+
+```typescript
+engine.interceptor('willFetch', (options) => {
+  console.log('即将发起请求:', options.url);
+  return { requestOptions: options };
+});
+```
+
+## 属性
+
+| 属性 | 类型 | 描述 |
+|------|------|------|
+| `key` | `string` | 实例标识符 |
+| `client` | `Client` | fetch 客户端函数 |
+| `baseUrl` | `string` | 请求的基础 URL |
+| `headers` | `HeadersObject` | 当前请求头 |
+| `interceptors` | `Interceptors` | 已注册的拦截器 |
+
+## Client 类型
+
+`Client` 类型定义了 fetch 函数的接口：
+
+```typescript
+type Client = <Req extends RequestData, Res>(
+  options: ProcessedRequestOptions<Req>
+) => Promise<Res>;
+
+interface ProcessedRequestOptions<Req> {
+  url: string;
+  method: Method;
+  headers: HeadersObject;
+  data: Req;
+}
+```

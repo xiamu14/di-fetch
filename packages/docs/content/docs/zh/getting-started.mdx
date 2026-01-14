@@ -1,0 +1,134 @@
+---
+title: 快速开始
+description: 在你的项目中设置 di-fetch
+---
+
+# 快速开始
+
+本指南将帮助你在项目中设置 di-fetch。
+
+## 安装
+
+```bash
+npm install di-fetch
+# 或
+pnpm add di-fetch
+# 或
+yarn add di-fetch
+```
+
+## 基础设置
+
+### 1. 创建客户端函数
+
+客户端函数负责发起实际的 HTTP 请求。你可以使用任何 HTTP 库：
+
+```typescript
+import type { Client } from 'di-fetch';
+
+// 使用原生 fetch
+export const fetchClient: Client = async (options) => {
+  const { url, method, headers, data } = options;
+  
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: method !== 'GET' ? JSON.stringify(data) : undefined,
+  });
+  
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  
+  return response.json();
+};
+```
+
+### 2. 初始化 FetchEngine
+
+在应用入口处创建 `FetchEngine` 实例：
+
+```typescript
+// src/lib/fetchEngine.ts
+import { FetchEngine } from 'di-fetch';
+import { fetchClient } from './client';
+
+new FetchEngine({
+  client: fetchClient,
+  baseUrl: 'https://api.example.com',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+```
+
+### 3. 在入口文件中导入
+
+确保在应用入口处导入引擎配置：
+
+```typescript
+// src/main.ts 或 src/index.ts
+import './lib/fetchEngine';
+// ... 应用的其余部分
+```
+
+### 4. 发起请求
+
+使用 `fetchProxy` 发起类型安全的请求：
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+// GET 请求
+const user = await fetchProxy<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+
+// POST 请求
+interface CreateUserRequest {
+  name: string;
+  email: string;
+}
+
+const newUser = await fetchProxy<CreateUserRequest, User>({
+  path: '/users',
+  method: 'POST',
+  data: {
+    name: 'John Doe',
+    email: 'john@example.com',
+  },
+});
+```
+
+## 使用插件
+
+使用内置插件增强你的 fetch：
+
+```typescript
+import { FetchEngine, serializeDataPlugin, HTTPErrorsPlugin } from 'di-fetch';
+
+const engine = new FetchEngine({
+  client: fetchClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// 自动序列化 GET 查询参数
+engine.use(serializeDataPlugin);
+
+// 处理 HTTP 错误
+engine.use(HTTPErrorsPlugin);
+```
+
+## 下一步
+
+- [FetchEngine API](/zh/docs/fetch-engine) - 深入了解 FetchEngine
+- [多实例](/zh/docs/multi-instance) - 使用多个 API 端点
+- [插件](/zh/docs/plugins) - 了解可用的插件

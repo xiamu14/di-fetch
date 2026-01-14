@@ -1,0 +1,131 @@
+---
+title: fetchProxy
+description: Convenience function for making requests
+---
+
+# fetchProxy
+
+`fetchProxy` is a convenience function that wraps `FetchEntity` for simpler use cases. It creates an entity internally and executes the request in one call.
+
+## Signature
+
+```typescript
+async function fetchProxy<TReq, TRes>(
+  options: RequestOptions<TReq>,
+  config?: { engineKey?: string }
+): Promise<TRes>
+```
+
+## Parameters
+
+### options
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `path` | `string` | Yes | Request path (appended to baseUrl) |
+| `method` | `Method` | Yes | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `data` | `TReq` | Yes | Request payload |
+| `headers` | `HeadersObject` | No | Request-specific headers |
+
+### config
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `engineKey` | `string` | No | Key of the FetchEngine instance to use |
+
+## Basic Usage
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+// Simple GET request
+const users = await fetchProxy({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+
+// POST with data
+const newUser = await fetchProxy({
+  path: '/users',
+  method: 'POST',
+  data: { name: 'John', email: 'john@example.com' },
+});
+```
+
+## With TypeScript Generics
+
+```typescript
+interface CreateUserRequest {
+  name: string;
+  email: string;
+}
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+const user = await fetchProxy<CreateUserRequest, User>({
+  path: '/users',
+  method: 'POST',
+  data: {
+    name: 'John Doe',
+    email: 'john@example.com',
+  },
+});
+
+// user is typed as User
+console.log(user.id, user.createdAt);
+```
+
+## With Named Engine
+
+```typescript
+// Use a specific engine instance
+const authResult = await fetchProxy(
+  {
+    path: '/login',
+    method: 'POST',
+    data: { username: 'user', password: 'pass' },
+  },
+  { engineKey: 'auth' }
+);
+```
+
+## vs FetchEntity
+
+| Aspect | fetchProxy | FetchEntity |
+|--------|------------|-------------|
+| Verbosity | Less code | More explicit |
+| Reusability | New entity per call | Reusable instance |
+| Debug mode | Not supported | Supported via constructor |
+| Best for | Simple requests | Complex scenarios |
+
+### When to use fetchProxy
+
+- Simple, one-off requests
+- When you don't need debug mode
+- Quick prototyping
+
+### When to use FetchEntity
+
+- Batch operations with same config
+- When you need debug logging
+- When building abstractions
+
+## Migration from fetchX
+
+`fetchX` is deprecated and will be removed in the next major version. It's an alias for `fetchProxy`:
+
+```typescript
+// Old (deprecated)
+import { fetchX } from 'di-fetch';
+const data = await fetchX({ path: '/api', method: 'GET', data: undefined });
+
+// New
+import { fetchProxy } from 'di-fetch';
+const data = await fetchProxy({ path: '/api', method: 'GET', data: undefined });
+```

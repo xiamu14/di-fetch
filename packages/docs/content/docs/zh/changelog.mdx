@@ -1,0 +1,112 @@
+---
+title: 更新日志
+description: 版本历史和发布说明
+---
+
+# 更新日志
+
+di-fetch 的所有重要变更都会记录在这里。
+
+## v0.2.0（即将发布）
+
+### 🚀 新功能
+
+#### 多实例支持
+
+FetchEngine 现在支持使用唯一 key 的多实例。非常适合需要与多个 API 后端通信的应用。
+
+```typescript
+// 创建命名实例
+new FetchEngine({ key: 'auth', client, baseUrl: '/auth-api' });
+new FetchEngine({ key: 'payment', client, baseUrl: '/payment-api' });
+
+// 使用特定引擎
+const entity = new FetchEntity({ engineKey: 'auth' });
+await fetchProxy(options, { engineKey: 'auth' });
+```
+
+#### 新静态方法
+
+- `FetchEngine.getInstance(key?)` - 通过 key 获取实例
+- `FetchEngine.destroyInstance(key?)` - 移除实例
+- `FetchEngine.getInstanceKeys()` - 列出所有实例 key
+- `FetchEngine.clearAllInstances()` - 移除所有实例（适用于测试）
+
+### 🔄 破坏性变更
+
+#### 重命名: fetchX → fetchProxy
+
+`fetchX` 已重命名为 `fetchProxy` 以提高清晰度。旧名称已弃用，将在下个大版本中移除。
+
+```typescript
+// 之前（已弃用）
+import { fetchX } from 'di-fetch';
+
+// 之后
+import { fetchProxy } from 'di-fetch';
+```
+
+### 🛠️ 改进
+
+#### 类型安全
+
+- 移除了代码库中所有的 `any` 类型
+- 替换为适当的泛型和 `unknown`
+- 更好的请求/响应类型推断
+
+#### FetchEntity 增强
+
+- 构造函数新增 `engineKey` 选项
+- 导出显式的 `FetchEntityOptions` 接口
+
+---
+
+## v0.1.4
+
+### 功能
+
+- 初始公开发布
+- FetchEngine 单例模式
+- 带生命周期钩子的插件系统
+- 内置插件：
+  - `serializeDataPlugin`
+  - `mockPlugin`
+  - `debugPlugin`
+  - `HTTPErrorsPlugin`
+- TypeScript 支持
+
+---
+
+## 迁移指南
+
+### 从 v0.1.x 到 v0.2.0
+
+1. **更新导入**：将 `fetchX` 替换为 `fetchProxy`
+
+```typescript
+// 之前
+import { fetchX } from 'di-fetch';
+const data = await fetchX({ ... });
+
+// 之后
+import { fetchProxy } from 'di-fetch';
+const data = await fetchProxy({ ... });
+```
+
+2. **多实例**：如果你之前直接使用 FetchEngine.instance，改用 `getInstance()`
+
+```typescript
+// 之前
+const engine = FetchEngine.instance;
+
+// 之后
+const engine = FetchEngine.getInstance();
+```
+
+3. **测试**：在测试 setup 中使用 `clearAllInstances()`
+
+```typescript
+beforeEach(() => {
+  FetchEngine.clearAllInstances();
+});
+```

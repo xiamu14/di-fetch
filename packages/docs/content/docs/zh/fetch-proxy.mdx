@@ -1,0 +1,131 @@
+---
+title: fetchProxy
+description: 发起请求的便捷函数
+---
+
+# fetchProxy
+
+`fetchProxy` 是一个便捷函数，封装了 `FetchEntity` 以简化使用。它在内部创建实体并一次调用中执行请求。
+
+## 函数签名
+
+```typescript
+async function fetchProxy<TReq, TRes>(
+  options: RequestOptions<TReq>,
+  config?: { engineKey?: string }
+): Promise<TRes>
+```
+
+## 参数
+
+### options
+
+| 属性 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `path` | `string` | 是 | 请求路径（附加到 baseUrl） |
+| `method` | `Method` | 是 | `GET`、`POST`、`PUT`、`PATCH`、`DELETE` |
+| `data` | `TReq` | 是 | 请求载荷 |
+| `headers` | `HeadersObject` | 否 | 请求特定的头信息 |
+
+### config
+
+| 属性 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `engineKey` | `string` | 否 | 要使用的 FetchEngine 实例的 key |
+
+## 基础用法
+
+```typescript
+import { fetchProxy } from 'di-fetch';
+
+// 简单 GET 请求
+const users = await fetchProxy({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+
+// 带数据的 POST
+const newUser = await fetchProxy({
+  path: '/users',
+  method: 'POST',
+  data: { name: 'John', email: 'john@example.com' },
+});
+```
+
+## TypeScript 泛型
+
+```typescript
+interface CreateUserRequest {
+  name: string;
+  email: string;
+}
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+const user = await fetchProxy<CreateUserRequest, User>({
+  path: '/users',
+  method: 'POST',
+  data: {
+    name: 'John Doe',
+    email: 'john@example.com',
+  },
+});
+
+// user 类型为 User
+console.log(user.id, user.createdAt);
+```
+
+## 使用命名引擎
+
+```typescript
+// 使用特定的引擎实例
+const authResult = await fetchProxy(
+  {
+    path: '/login',
+    method: 'POST',
+    data: { username: 'user', password: 'pass' },
+  },
+  { engineKey: 'auth' }
+);
+```
+
+## vs FetchEntity
+
+| 方面 | fetchProxy | FetchEntity |
+|------|------------|-------------|
+| 代码量 | 更少 | 更明确 |
+| 复用性 | 每次调用新实体 | 可复用实例 |
+| 调试模式 | 不支持 | 通过构造函数支持 |
+| 适用场景 | 简单请求 | 复杂场景 |
+
+### 何时使用 fetchProxy
+
+- 简单的一次性请求
+- 不需要调试模式时
+- 快速原型开发
+
+### 何时使用 FetchEntity
+
+- 相同配置的批量操作
+- 需要调试日志时
+- 构建抽象层时
+
+## 从 fetchX 迁移
+
+`fetchX` 已弃用，将在下个大版本中移除。它是 `fetchProxy` 的别名：
+
+```typescript
+// 旧写法（已弃用）
+import { fetchX } from 'di-fetch';
+const data = await fetchX({ path: '/api', method: 'GET', data: undefined });
+
+// 新写法
+import { fetchProxy } from 'di-fetch';
+const data = await fetchProxy({ path: '/api', method: 'GET', data: undefined });
+```

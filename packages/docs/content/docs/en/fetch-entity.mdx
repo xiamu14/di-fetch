@@ -1,0 +1,169 @@
+---
+title: FetchEntity
+description: The request execution class
+---
+
+# FetchEntity
+
+`FetchEntity` is the class responsible for executing individual fetch requests. It uses the configuration from a `FetchEngine` instance.
+
+## Constructor
+
+```typescript
+new FetchEntity(options?: FetchEntityOptions)
+```
+
+### Options
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `debug` | `boolean` | No | Enable debug logging. Defaults to `false` |
+| `engineKey` | `string` | No | Key of the FetchEngine instance to use. Defaults to `__default__` |
+
+### Example
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+// Use default engine
+const entity = new FetchEntity();
+
+// Use named engine with debug
+const authEntity = new FetchEntity({
+  engineKey: 'auth',
+  debug: true,
+});
+```
+
+## Methods
+
+### `fetch<TReq, TRes>(options)`
+
+Execute a fetch request.
+
+```typescript
+const result = await entity.fetch<RequestType, ResponseType>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+```
+
+#### Parameters
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `path` | `string` | Yes | Request path (appended to baseUrl) |
+| `method` | `Method` | Yes | HTTP method: `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `data` | `TReq` | Yes | Request data (body for POST/PUT, or params for GET) |
+| `headers` | `HeadersObject` | No | Request-specific headers (merged with engine headers) |
+
+#### Returns
+
+Returns a `Promise<TRes>` with the response data.
+
+### Example Usage
+
+```typescript
+import { FetchEntity, FetchEngine } from 'di-fetch';
+
+// Setup
+new FetchEngine({
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// Create entity
+const entity = new FetchEntity();
+
+// GET request
+interface User {
+  id: number;
+  name: string;
+}
+
+const user = await entity.fetch<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+
+// POST request with custom headers
+interface CreatePostRequest {
+  title: string;
+  body: string;
+}
+
+interface Post {
+  id: number;
+  title: string;
+  body: string;
+}
+
+const post = await entity.fetch<CreatePostRequest, Post>({
+  path: '/posts',
+  method: 'POST',
+  data: {
+    title: 'Hello World',
+    body: 'This is my first post',
+  },
+  headers: {
+    'X-Custom-Header': 'value',
+  },
+});
+```
+
+## Request Lifecycle
+
+When `fetch()` is called, the following lifecycle hooks are executed:
+
+1. **initFetch** - Called before processing. Can enable debug mode.
+2. **willFetch** - Called before the actual request. Can modify options or skip the fetch.
+3. **Client execution** - The actual HTTP request is made.
+4. **didFetch** - Called after the request. Can transform response or errors.
+
+```
+Request → initFetch → willFetch → Client → didFetch → Response
+```
+
+## Debug Mode
+
+When debug is enabled, the entity logs:
+- Request options (method, url, headers, data)
+- Response data
+
+```typescript
+const entity = new FetchEntity({ debug: true });
+await entity.fetch({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+// Console output:
+// [info] requestOptions { method: 'GET', url: '...', ... }
+// [info] response { ... }
+```
+
+## Using with Multiple Engines
+
+```typescript
+// Setup multiple engines
+new FetchEngine({
+  key: 'users-api',
+  client: myClient,
+  baseUrl: 'https://users.api.com',
+});
+
+new FetchEngine({
+  key: 'products-api',
+  client: myClient,
+  baseUrl: 'https://products.api.com',
+});
+
+// Use specific engines
+const usersEntity = new FetchEntity({ engineKey: 'users-api' });
+const productsEntity = new FetchEntity({ engineKey: 'products-api' });
+
+const user = await usersEntity.fetch({ path: '/1', method: 'GET', data: undefined });
+const product = await productsEntity.fetch({ path: '/1', method: 'GET', data: undefined });
+```

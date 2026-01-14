@@ -1,0 +1,169 @@
+---
+title: FetchEntity
+description: 请求执行类
+---
+
+# FetchEntity
+
+`FetchEntity` 是负责执行单个 fetch 请求的类。它使用 `FetchEngine` 实例中的配置。
+
+## 构造函数
+
+```typescript
+new FetchEntity(options?: FetchEntityOptions)
+```
+
+### 选项
+
+| 属性 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `debug` | `boolean` | 否 | 启用调试日志。默认为 `false` |
+| `engineKey` | `string` | 否 | 要使用的 FetchEngine 实例的 key。默认为 `__default__` |
+
+### 示例
+
+```typescript
+import { FetchEntity } from 'di-fetch';
+
+// 使用默认引擎
+const entity = new FetchEntity();
+
+// 使用命名引擎并开启调试
+const authEntity = new FetchEntity({
+  engineKey: 'auth',
+  debug: true,
+});
+```
+
+## 方法
+
+### `fetch<TReq, TRes>(options)`
+
+执行 fetch 请求。
+
+```typescript
+const result = await entity.fetch<RequestType, ResponseType>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+```
+
+#### 参数
+
+| 属性 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `path` | `string` | 是 | 请求路径（附加到 baseUrl） |
+| `method` | `Method` | 是 | HTTP 方法：`GET`、`POST`、`PUT`、`PATCH`、`DELETE` |
+| `data` | `TReq` | 是 | 请求数据（POST/PUT 的请求体，或 GET 的参数） |
+| `headers` | `HeadersObject` | 否 | 请求特定的头信息（与引擎头信息合并） |
+
+#### 返回值
+
+返回 `Promise<TRes>`，包含响应数据。
+
+### 使用示例
+
+```typescript
+import { FetchEntity, FetchEngine } from 'di-fetch';
+
+// 设置
+new FetchEngine({
+  client: myClient,
+  baseUrl: 'https://api.example.com',
+});
+
+// 创建实体
+const entity = new FetchEntity();
+
+// GET 请求
+interface User {
+  id: number;
+  name: string;
+}
+
+const user = await entity.fetch<undefined, User>({
+  path: '/users/1',
+  method: 'GET',
+  data: undefined,
+});
+
+// 带自定义头信息的 POST 请求
+interface CreatePostRequest {
+  title: string;
+  body: string;
+}
+
+interface Post {
+  id: number;
+  title: string;
+  body: string;
+}
+
+const post = await entity.fetch<CreatePostRequest, Post>({
+  path: '/posts',
+  method: 'POST',
+  data: {
+    title: 'Hello World',
+    body: '这是我的第一篇文章',
+  },
+  headers: {
+    'X-Custom-Header': 'value',
+  },
+});
+```
+
+## 请求生命周期
+
+当调用 `fetch()` 时，会执行以下生命周期钩子：
+
+1. **initFetch** - 在处理开始前调用。可以启用调试模式。
+2. **willFetch** - 在实际请求前调用。可以修改选项或跳过请求。
+3. **客户端执行** - 发起实际的 HTTP 请求。
+4. **didFetch** - 在请求后调用。可以转换响应或处理错误。
+
+```
+请求 → initFetch → willFetch → 客户端 → didFetch → 响应
+```
+
+## 调试模式
+
+启用调试时，实体会记录：
+- 请求选项（方法、URL、头信息、数据）
+- 响应数据
+
+```typescript
+const entity = new FetchEntity({ debug: true });
+await entity.fetch({
+  path: '/users',
+  method: 'GET',
+  data: undefined,
+});
+// 控制台输出：
+// [info] requestOptions { method: 'GET', url: '...', ... }
+// [info] response { ... }
+```
+
+## 使用多个引擎
+
+```typescript
+// 设置多个引擎
+new FetchEngine({
+  key: 'users-api',
+  client: myClient,
+  baseUrl: 'https://users.api.com',
+});
+
+new FetchEngine({
+  key: 'products-api',
+  client: myClient,
+  baseUrl: 'https://products.api.com',
+});
+
+// 使用特定引擎
+const usersEntity = new FetchEntity({ engineKey: 'users-api' });
+const productsEntity = new FetchEntity({ engineKey: 'products-api' });
+
+const user = await usersEntity.fetch({ path: '/1', method: 'GET', data: undefined });
+const product = await productsEntity.fetch({ path: '/1', method: 'GET', data: undefined });
+```

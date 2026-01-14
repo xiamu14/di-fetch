@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/style.css";
+
+:root {
+  /* Japanese-inspired low saturation palette */
+  --fd-background: 40 20% 98%;
+  --fd-foreground: 30 10% 15%;
+  --fd-muted: 40 10% 92%;
+  --fd-muted-foreground: 30 8% 45%;
+  --fd-primary: 200 15% 35%;
+  --fd-primary-foreground: 40 20% 98%;
+  --fd-accent: 35 20% 94%;
+  --fd-accent-foreground: 30 10% 25%;
+  --fd-border: 35 15% 88%;
+  --fd-card: 40 15% 99%;
+  --fd-card-foreground: 30 10% 15%;
+
+  /* Custom colors for features */
+  --color-sakura: 350 25% 85%;
+  --color-matcha: 150 20% 75%;
+  --color-sora: 200 20% 80%;
+  --color-kohaku: 35 30% 75%;
+}
+
+.dark {
+  --fd-background: 30 10% 8%;
+  --fd-foreground: 40 15% 92%;
+  --fd-muted: 30 8% 15%;
+  --fd-muted-foreground: 35 10% 60%;
+  --fd-primary: 200 15% 65%;
+  --fd-primary-foreground: 30 10% 8%;
+  --fd-accent: 30 8% 12%;
+  --fd-accent-foreground: 40 15% 85%;
+  --fd-border: 30 8% 20%;
+  --fd-card: 30 8% 10%;
+  --fd-card-foreground: 40 15% 92%;
+
+  --color-sakura: 350 15% 25%;
+  --color-matcha: 150 12% 22%;
+  --color-sora: 200 12% 25%;
+  --color-kohaku: 35 15% 25%;
+}
+
+/* Smooth transitions */
+* {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--fd-muted));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--fd-border));
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--fd-muted-foreground) / 0.5);
+}
